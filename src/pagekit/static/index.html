@@ -1,114 +1,206 @@
 <div class="ix-controls" data-pk-ignore>
-  <input id="q" type="search" placeholder="Search pages" aria-label="Search pages">
-  <select id="profile" aria-label="Filter by profile"><option value="">All profiles</option></select>
+  <input id="q" type="search" placeholder="Search pages  ( / )" aria-label="Search pages" autocomplete="off">
+  <div class="ix-chips" id="chips" role="group" aria-label="Filter pages"></div>
 </div>
-<ul class="ix-list" id="list"></ul>
+<section class="ix-recent" id="recent" aria-labelledby="recent-label" hidden>
+  <h2 class="ix-label" id="recent-label">Jump back in</h2>
+  <div class="ix-cards" id="cards"></div>
+</section>
+<div id="groups"></div>
 <p class="pk-summary" id="empty" hidden>No pages match.</p>
 <script>
 (function () {
   var pages = [];
   /* With one profile, naming it on every row says nothing. */
   var severalProfiles = false;
-  var list = document.getElementById("list");
+  var filter = "all";
+  var groups = document.getElementById("groups");
+  var recent = document.getElementById("recent");
+  var cards = document.getElementById("cards");
+  var chips = document.getElementById("chips");
   var q = document.getElementById("q");
-  var profile = document.getElementById("profile");
   var empty = document.getElementById("empty");
   var count = document.getElementById("count");
+  var DAY = 86400000;
+  var GROUPS = ["Today", "Yesterday", "This week", "Older"];
 
-  function date(value) {
-    var d = typeof value === "number" ? new Date(value * 1000) : new Date(value);
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function stamp(value) {
+    var t = typeof value === "number" ? value * 1000 : Date.parse(value || "");
+    return isNaN(t) ? 0 : t;
+  }
+
+  function date(t) {
+    var d = new Date(t);
     return String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0") + "/" + d.getFullYear();
   }
 
-  function cell(text, className, label) {
-    var el = document.createElement("span");
-    el.textContent = text;
-    el.className = className;
-    if (label) el.setAttribute("aria-label", label);
-    return el;
+  /* Opening a page counts as much as building it: a page is as recent as the later of the two. */
+  function recency(p) { return Math.max(stamp(p.opened), stamp(p.updated)); }
+
+  function startOfDay(t) {
+    var d = new Date(t);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  /* Calendar days between a moment and today, in the browser's time zone. */
+  function dayAge(t) {
+    return Math.round((startOfDay(Date.now()) - startOfDay(t)) / DAY);
+  }
+
+  function groupOf(p) {
+    var age = dayAge(recency(p));
+    return age <= 0 ? 0 : age === 1 ? 1 : age < 7 ? 2 : 3;
+  }
+
+  function ago(t) {
+    var minutes = Math.floor((Date.now() - t) / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return minutes + " min ago";
+    var hours = Math.floor(minutes / 60);
+    if (hours < 6 && dayAge(t) <= 0) return hours + (hours === 1 ? " hour ago" : " hours ago");
+    var age = dayAge(t);
+    if (age <= 0) return "today";
+    if (age === 1) return "yesterday";
+    if (age < 7) return age + " days ago";
+    return "on " + date(t);
+  }
+
+  /* "opened 2 min ago" or "built yesterday", whichever happened last. */
+  function when(p) {
+    var opened = stamp(p.opened), built = stamp(p.updated);
+    return opened >= built && opened ? "opened " + ago(opened) : "built " + ago(built);
   }
 
   /* Whole days until a page is deleted, counting any part of a day as one. */
   function daysLeft(expires) {
-    return Math.ceil((expires * 1000 - Date.now()) / 86400000);
+    return Math.ceil((expires * 1000 - Date.now()) / DAY);
   }
 
-  /* Saved pages never expire. Any other page says how long it has left, in amber when it is nearly gone. */
-  function status(p) {
-    if (p.pinned) return cell("Saved", "ix-status ix-saved");
-    if (!p.expires) return cell("", "ix-status");
+  /* Only a page close to expiring says so, in amber when it is nearly gone. */
+  function expiry(p) {
+    if (p.pinned || !p.expires || p.expires * 1000 - Date.now() >= 7 * DAY) return null;
     var days = daysLeft(p.expires);
-    var text = days <= 0 ? "today" : days === 1 ? "tomorrow" : "in " + days + " days";
-    return cell(text, "ix-status" + (days <= 3 ? " ix-soon" : ""), "Expires " + text);
+    var text = days <= 0 ? "Expires today" : days === 1 ? "Expires tomorrow" : "Expires in " + days + " days";
+    return el("span", "ix-pill" + (days <= 3 ? " ix-soon" : ""), text);
   }
 
   function row(p) {
-    var li = document.createElement("li");
-    li.className = "ix-item";
-    var a = document.createElement("a");
-    a.className = "ix-row";
+    var li = el("li", "ix-item");
+    var a = el("a", "ix-row");
     a.href = p.url;
-    /* The details that do not get a column. */
-    var details = [p.title];
-    if (p.expires) details.push("Expires " + date(p.expires));
-    if (p.session) details.push("From " + p.session);
-    a.title = details.join("\n");
-    a.appendChild(cell(p.title, "ix-title"));
-    if (severalProfiles) a.appendChild(cell(p.profile, "ix-profile"));
-    a.appendChild(cell(date(p.updated), "ix-updated", "Updated " + date(p.updated)));
-    a.appendChild(status(p));
+    var main = el("span", "ix-main");
+    main.appendChild(el("span", "ix-title", p.title));
+    var meta = el("span", "ix-meta");
+    if (p.summary) meta.appendChild(el("span", "ix-summary", p.summary));
+    if (severalProfiles && p.profile !== "saved") meta.appendChild(el("span", "ix-tag", p.profile));
+    if (p.session) meta.appendChild(el("span", "ix-by", p.session));
+    main.appendChild(meta);
+    a.appendChild(main);
+    var side = el("span", "ix-side");
+    if (p.pinned) side.appendChild(el("span", "ix-pill ix-saved", "Saved"));
+    var soon = expiry(p);
+    if (soon) side.appendChild(soon);
+    side.appendChild(el("span", "ix-when", when(p)));
+    a.appendChild(side);
     li.appendChild(a);
     return li;
   }
 
-  function header() {
-    var li = document.createElement("li");
-    li.className = "ix-head";
-    li.setAttribute("aria-hidden", "true");
-    li.appendChild(cell("Page", "ix-title"));
-    if (severalProfiles) li.appendChild(cell("Profile", "ix-profile"));
-    li.appendChild(cell("Updated", "ix-updated"));
-    li.appendChild(cell("Expires", "ix-status"));
-    return li;
+  function card(p) {
+    var a = el("a", "ix-card");
+    a.href = p.url;
+    a.appendChild(el("span", "ix-card-title", p.title));
+    a.appendChild(el("span", "ix-card-when", "opened " + ago(stamp(p.opened))));
+    return a;
+  }
+
+  function matches(p, term) {
+    if (filter === "saved" ? !p.pinned : filter !== "all" && p.profile !== filter) return false;
+    return !term || [p.title, p.slug, p.summary, p.session].join(" ").toLowerCase().indexOf(term) !== -1;
+  }
+
+  function renderChips() {
+    var names = Array.from(new Set(pages.map(function (p) { return p.profile; }))).filter(function (n) { return n !== "saved"; }).sort();
+    var items = [["all", "All"], ["saved", "Saved"]];
+    if (names.length > 1) names.forEach(function (n) { items.push([n, n]); });
+    if (!items.some(function (i) { return i[0] === filter; })) filter = "all";
+    chips.replaceChildren.apply(chips, items.map(function (i) {
+      var b = el("button", "ix-chip", i[1]);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(i[0] === filter));
+      b.addEventListener("click", function () { filter = i[0]; renderChips(); render(); });
+      return b;
+    }));
+  }
+
+  /* The order on screen, which is also the order Enter picks from. */
+  function ranked(term) {
+    return pages.filter(function (p) { return matches(p, term); }).sort(function (a, b) { return recency(b) - recency(a); });
   }
 
   function render() {
     var term = q.value.trim().toLowerCase();
-    var shown = pages.filter(function (p) {
-      if (profile.value && p.profile !== profile.value) return false;
-      return !term || (p.title + " " + p.slug).toLowerCase().indexOf(term) !== -1;
+    var shown = ranked(term);
+    var buckets = [[], [], [], []];
+    shown.forEach(function (p) { buckets[groupOf(p)].push(p); });
+    var nodes = [];
+    buckets.forEach(function (items, i) {
+      if (!items.length) return;
+      var section = el("section", "ix-group");
+      section.appendChild(el("h2", "ix-label", GROUPS[i]));
+      var ul = el("ul", "ix-list");
+      items.forEach(function (p) { ul.appendChild(row(p)); });
+      section.appendChild(ul);
+      nodes.push(section);
     });
-    /* Saved pages come first, since they never expire out of this list. */
-    var items = shown.filter(function (p) { return p.pinned; }).concat(shown.filter(function (p) { return !p.pinned; }));
-    list.classList.toggle("ix-has-profile", severalProfiles);
-    list.hidden = shown.length === 0;
-    list.replaceChildren.apply(list, [header()].concat(items.map(row)));
+    groups.replaceChildren.apply(groups, nodes);
+    /* The strip is for getting back to something, so it steps aside while looking for something. */
+    var last = term || filter !== "all" ? [] : pages.filter(function (p) { return stamp(p.opened); })
+      .sort(function (a, b) { return stamp(b.opened) - stamp(a.opened); }).slice(0, 5);
+    recent.hidden = last.length === 0;
+    cards.replaceChildren.apply(cards, last.map(card));
     empty.hidden = shown.length > 0;
+    empty.textContent = pages.length ? "No pages match." : "No pages yet.";
     var noun = pages.length === 1 ? " page" : " pages";
     count.textContent = (shown.length === pages.length ? "" : shown.length + " of ") + pages.length + noun;
   }
 
   function load() {
     fetch("/api/pages").then(function (r) { return r.json(); }).then(function (data) {
-      pages = data.sort(function (a, b) { return a.updated < b.updated ? 1 : -1; });
-      var names = Array.from(new Set(pages.map(function (p) { return p.profile; }))).sort();
+      pages = data;
       /* A saved copy sits under "saved", which is a place and not a profile. */
-      severalProfiles = names.filter(function (name) { return name !== "saved"; }).length > 1;
-      var current = profile.value;
-      profile.replaceChildren(profile.options[0]);
-      names.forEach(function (name) {
-        var option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        profile.appendChild(option);
-      });
-      profile.value = names.indexOf(current) === -1 ? "" : current;
+      var names = new Set(pages.map(function (p) { return p.profile; }));
+      names.delete("saved");
+      severalProfiles = names.size > 1;
+      renderChips();
       render();
     });
   }
 
   q.addEventListener("input", render);
-  profile.addEventListener("change", render);
+  q.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      var first = ranked(q.value.trim().toLowerCase())[0];
+      if (first) window.location.href = first.url;
+    } else if (e.key === "Escape") {
+      q.value = "";
+      render();
+    }
+  });
+  document.addEventListener("keydown", function (e) {
+    var t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+    if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      q.focus();
+    }
+  });
   window.addEventListener("focus", load);
   load();
 })();

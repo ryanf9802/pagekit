@@ -13,6 +13,7 @@ import shlex
 import shutil
 import socket
 import subprocess
+import threading
 import time
 import tomllib
 import uuid
@@ -170,13 +171,15 @@ class Page:
             return None
         return updated + ttl * 86400
 
-    def to_json(self) -> dict:
+    def to_json(self, opened: dict[str, str] | None = None) -> dict:
+        opened = load_opened() if opened is None else opened
         return {
             "slug": self.slug,
             "profile": self.profile,
             "title": self.meta.get("title", self.slug),
             "summary": self.meta.get("summary", ""),
             "updated": self.meta.get("updated", ""),
+            "opened": opened.get(f"{self.profile}/{self.slug}", ""),
             "session": self.meta.get("session", ""),
             "pinned": bool(self.meta.get("pinned")),
             "expires": self.expires_at(),
@@ -944,12 +947,57 @@ def iter_pages() -> list[Page]:
     return pages
 
 
+_OPENED_FILE = ".opened.json"
+_opened_lock = threading.Lock()
+
+
+def load_opened() -> dict[str, str]:
+    """When each page was last opened in a browser, keyed "profile/slug". A missing or damaged file reads as empty."""
+    try:
+        data = json.loads((pages_root() / _OPENED_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(data, dict) else {}
+
+
+def _write_opened(opened: dict[str, str]) -> None:
+    root = pages_root()
+    root.mkdir(parents=True, exist_ok=True)
+    temp = root / f"{_OPENED_FILE}.{os.getpid()}.tmp"
+    temp.write_text(json.dumps(opened, indent=1, sort_keys=True), encoding="utf-8")
+    temp.replace(root / _OPENED_FILE)
+
+
+def record_open(profile: str, slug: str) -> None:
+    """Note that a page was opened now. This never touches the page, so it does not change `updated` or the expiry."""
+    try:
+        with _opened_lock:
+            opened = load_opened()
+            opened[f"{profile}/{slug}"] = _now_iso()
+            _write_opened(opened)
+    except OSError:
+        pass
+
+
+def forget_opened() -> None:
+    """Drop the open times of pages that no longer exist."""
+    try:
+        with _opened_lock:
+            opened = load_opened()
+            kept = {k: v for k, v in opened.items() if (pages_root() / k / "page.toml").is_file() or (pages_root() / f"{k}.html").is_file()}
+            if kept != opened:
+                _write_opened(kept)
+    except OSError:
+        pass
+
+
 def list_saved() -> list[dict]:
     """Copies under the saved folder of the pages root. Saves elsewhere stay listed through their pin."""
     folder = pages_root() / SAVED_DIR
     if not folder.is_dir():
         return []
     saved = []
+    opened = load_opened()
     for path in sorted(folder.glob("*.html"), key=lambda p: p.stat().st_mtime, reverse=True):
         with path.open(encoding="utf-8", errors="replace") as handle:
             match = re.search(r"<title>(.*?)</title>", handle.read(8192))
@@ -960,6 +1008,7 @@ def list_saved() -> list[dict]:
                 "title": html.unescape(match.group(1)) if match else path.stem,
                 "summary": "",
                 "updated": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "opened": opened.get(f"{SAVED_DIR}/{path.stem}", ""),
                 "session": "",
                 "pinned": True,
                 "expires": None,
@@ -985,6 +1034,8 @@ def prune_pages(days: float | None = None, dry_run: bool = False) -> list[Path]:
         removed.append(page.dir)
         if not dry_run:
             shutil.rmtree(page.dir)
+    if not dry_run:
+        forget_opened()
     return removed
 
 

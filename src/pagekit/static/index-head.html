@@ -2,35 +2,49 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f9">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#16181c">
 <style>
-.ix-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
-.ix-controls input { flex: 1 1 220px; }
-.ix-controls select { flex: 0 1 180px; }
-/* One row to a page: title, when it was updated, and when it expires. */
+.ix-controls { display: flex; flex-direction: column; gap: 12px; margin: 16px 0 24px; }
+.ix-controls input { width: 100%; padding: 10px 14px; font-size: 1rem; }
+.ix-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ix-chip { font: inherit; font-size: 0.8125rem; font-weight: 600; padding: 5px 14px; border-radius: 999px; border: 1px solid var(--pk-border); background: var(--pk-surface); color: var(--pk-muted); cursor: pointer; }
+.ix-chip:hover { color: var(--pk-text); background: var(--pk-surface-2); }
+.ix-chip[aria-pressed="true"] { background: var(--pk-accent); border-color: var(--pk-accent); color: var(--pk-accent-contrast); }
+.ix-chip:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: 2px; }
+.ix-label { margin: 0 0 8px 4px; padding: 0; border: 0; font-size: 0.6875rem; font-weight: 600; line-height: 1.4; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pk-muted); }
+.ix-group, .ix-recent { margin: 0 0 28px; }
+/* The last few pages opened, as cards. */
+.ix-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.ix-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; background: var(--pk-surface); border: 1px solid var(--pk-border); border-radius: var(--pk-radius); color: inherit; text-decoration: none; }
+.ix-card:hover { background: var(--pk-surface-2); border-color: var(--pk-accent); }
+.ix-card:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: 2px; }
+.ix-card-title { font-size: 0.9375rem; font-weight: 600; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.ix-card-when { margin-top: auto; font-size: 0.75rem; color: var(--pk-muted); }
+/* Two lines to a page: the title in full, then what it is and who made it. */
 .ix-list { list-style: none; margin: 0; padding: 0; background: var(--pk-surface); border: 1px solid var(--pk-border); border-radius: var(--pk-radius); overflow: hidden; }
-.ix-list[hidden] { display: none; }
-.ix-head, .ix-row { display: grid; grid-template-columns: minmax(120px, 1fr) 88px 92px; gap: 12px; align-items: baseline; padding: 6px 12px; }
-.ix-has-profile .ix-head, .ix-has-profile .ix-row { grid-template-columns: 96px minmax(120px, 1fr) 88px 92px; }
-.ix-head { background: var(--pk-surface-2); border-bottom: 1px solid var(--pk-border); color: var(--pk-muted); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
-.ix-row { color: inherit; font-size: 0.875rem; line-height: 1.45; text-decoration: none; }
+.ix-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 20px; align-items: center; padding: 12px 16px; color: inherit; text-decoration: none; }
 .ix-item + .ix-item .ix-row { border-top: 1px solid var(--pk-border); }
 .ix-row:hover { background: var(--pk-surface-2); }
-.ix-row:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: -2px; }
-.ix-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ix-row:focus-visible { outline: 2px solid var(--pk-accent); outline-offset: -2px; background: var(--pk-surface-2); }
+.ix-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ix-title { font-size: 1rem; font-weight: 600; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .ix-row:hover .ix-title { color: var(--pk-accent); }
-.ix-profile { color: var(--pk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ix-status, .ix-updated { color: var(--pk-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ix-updated, .ix-status { text-align: right; }
-.ix-saved { color: var(--pk-accent); font-weight: 600; }
-.ix-soon { color: var(--pk-warning); font-weight: 600; }
-/* On a phone a row is one short line: title, date, and expiry. */
+.ix-meta { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--pk-muted); }
+.ix-summary { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ix-tag { flex: none; padding: 0 7px; border: 1px solid var(--pk-border); border-radius: 999px; font-size: 0.6875rem; line-height: 1.5; }
+.ix-by { flex: none; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ix-by::before { content: "\00b7\00a0"; }
+.ix-side { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 0.8125rem; color: var(--pk-muted); white-space: nowrap; }
+.ix-when { font-variant-numeric: tabular-nums; }
+.ix-pill { padding: 1px 9px; border: 1px solid var(--pk-border); border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.5; }
+.ix-saved { color: var(--pk-accent); border-color: var(--pk-accent); }
+.ix-soon { color: var(--pk-warning); border-color: var(--pk-warning); }
 @media (max-width: 600px) {
-  .ix-head { display: none; }
-  .ix-row, .ix-has-profile .ix-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "title updated status"; gap: 0 12px; padding: 7px 12px; }
-  .ix-has-profile .ix-row { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "profile title updated status"; }
-  .ix-title { grid-area: title; }
-  .ix-status { grid-area: status; }
-  .ix-profile { grid-area: profile; font-size: 0.75rem; }
-  .ix-updated { grid-area: updated; font-size: 0.75rem; }
-  .ix-status { font-size: 0.8125rem; }
+  .ix-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px; }
+  .ix-side { justify-content: flex-start; flex-wrap: wrap; gap: 6px 8px; font-size: 0.75rem; }
+  .ix-when { order: -1; margin-right: 2px; }
+  /* The summary gets two lines, and the tag and session sit under it. */
+  .ix-meta { flex-wrap: wrap; row-gap: 4px; }
+  .ix-summary { flex: 0 0 100%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .ix-tag + .ix-by { max-width: 70%; }
+  .ix-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

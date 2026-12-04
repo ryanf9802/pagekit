@@ -3,6 +3,7 @@ from __future__ import annotations
 import http.client
 import json
 import re
+import shutil
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -226,3 +227,53 @@ def test_pages_watch_for_a_rebuild_only_when_served(home: Path, port: int) -> No
     built_page(home)
     page = request(port, "/p/default/demo/")[1].decode()
     assert "/api/built/" in page and "pk-reload" in page
+
+
+def opened_file(home: Path) -> Path:
+    return pages_root() / ".opened.json"
+
+
+def head(port: int, path: str) -> int:
+    connection = http.client.HTTPConnection("127.0.0.1", port)
+    connection.request("HEAD", path)
+    return connection.getresponse().status
+
+
+def test_opening_a_page_records_the_time_and_changes_nothing_else(home: Path, port: int) -> None:
+    page = built_page(home)
+    before = (page.dir / "page.toml").read_text()
+    status, _, _ = request(port, "/p/default/demo/")
+    assert status == 200
+    opened = json.loads(opened_file(home).read_text())
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", opened["default/demo"])
+    assert (page.dir / "page.toml").read_text() == before
+    listed = json.loads(request(port, "/api/pages")[1])
+    assert listed[0]["opened"] == opened["default/demo"]
+
+
+def test_only_a_browser_opening_the_page_counts_as_an_open(home: Path, port: int) -> None:
+    built_page(home)
+    assert head(port, "/p/default/demo/") == 200
+    assert request(port, "/api/built/default/demo")[0] == 200
+    assert request(port, "/p/default/demo/assets/a.png")[0] == 200
+    assert not opened_file(home).exists()
+    assert json.loads(request(port, "/api/pages")[1])[0]["opened"] == ""
+
+
+def test_a_damaged_opened_file_does_not_break_serving(home: Path, port: int) -> None:
+    built_page(home)
+    opened_file(home).write_text("{not json", encoding="utf-8")
+    assert request(port, "/p/default/demo/")[0] == 200
+    assert json.loads(request(port, "/api/pages")[1])[0]["opened"] != ""
+    opened_file(home).write_text("[1, 2]", encoding="utf-8")
+    assert json.loads(request(port, "/api/pages")[1])[0]["opened"] == ""
+
+
+def test_pruning_forgets_the_open_times_of_deleted_pages(home: Path, port: int) -> None:
+    from pagekit.pages import prune_pages
+
+    page = built_page(home)
+    request(port, "/p/default/demo/")
+    shutil.rmtree(page.dir)
+    prune_pages(days=1)
+    assert not opened_file(home).exists() or "default/demo" not in json.loads(opened_file(home).read_text())
