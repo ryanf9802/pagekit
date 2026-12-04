@@ -738,7 +738,7 @@ details > :last-child { margin-bottom: 0; }
   align-items: flex-end;
   gap: var(--pk-toc-gap, 7px);
   box-sizing: content-box;
-  width: var(--pk-toc-tick-max, 26px);
+  width: var(--pk-toc-tick-max, 16px);
   max-height: 70vh;
   margin: 0;
   padding: 14px 10px;
@@ -757,11 +757,12 @@ details > :last-child { margin-bottom: 0; }
   height: 2px;
   background: color-mix(in srgb, var(--pk-muted) 38%, transparent);
   border-radius: 1px;
-  transition: width 160ms ease, background-color 160ms ease;
+  transition: background-color 160ms ease, box-shadow 160ms ease;
 }
 .pk-toc-tick.pk-toc-l2 { width: 16px; }
 .pk-toc-tick.pk-toc-l3 { width: 10px; }
-.pk-toc-tick.is-current { width: var(--pk-toc-tick-max, 26px); background: var(--pk-accent); }
+/* The current tick keeps its width and box; it is marked by color and a thicker look drawn as a shadow, so nothing moves. */
+.pk-toc-tick.is-current { background: var(--pk-accent); box-shadow: 0 -0.5px 0 var(--pk-accent), 0 0.5px 0 var(--pk-accent); }
 .pk-toc-rail:hover .pk-toc-tick:not(.is-current), .pk-toc.is-open .pk-toc-tick:not(.is-current) { background: color-mix(in srgb, var(--pk-muted) 70%, transparent); }
 .pk-toc-tick.has-count::after {
   content: "";
@@ -789,11 +790,11 @@ details > :last-child { margin-bottom: 0; }
   box-shadow: 0 10px 30px rgb(0 0 0 / 12%), 0 1px 3px rgb(0 0 0 / 8%);
   opacity: 0;
   visibility: hidden;
-  transform: translate(6px, -50%);
+  transform: translate(0, calc(-50% + 4px));
   transition: opacity 140ms ease, transform 140ms ease, visibility 0s linear 140ms;
 }
 .pk-toc-right .pk-toc-card { right: 100%; }
-.pk-toc-left .pk-toc-card { left: 100%; transform: translate(-6px, -50%); }
+.pk-toc-left .pk-toc-card { left: 100%; }
 .pk-toc.is-open .pk-toc-card { opacity: 1; visibility: visible; transform: translate(0, -50%); transition-delay: 0s; }
 .pk-toc-title { margin: 0; padding: 4px 10px 6px; color: var(--pk-muted); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
 .pk-toc-list { margin: 0; padding: 0; list-style: none; }
