@@ -33,6 +33,11 @@ pagekit new q3-review --title "Q3 review" --icon chart-bar
 browser is dark. It is kept when the page is reopened, `--icon NAME` changes it, and `--icon ""` goes back to the
 profile's icon. A name that does not exist is refused and nothing is created.
 
+## Contents overlay
+
+Pages with four or more headings get a [contents overlay](profiles.md#contents-overlay). Leave it off one page with
+`pagekit new SLUG --no-toc` (`--toc` turns it back on), which writes `toc = false` in `page.toml`. A rebuild keeps it.
+
 ## Images
 
 Reference images as `assets/<file>`. The build adds a width and height to each PNG, JPEG, GIF, or WebP that

@@ -28,7 +28,8 @@ from .diagrams import DiagramError, expand_diagrams
 from .icons import IconError, expand_icons, tab_icon_svg
 from .images import add_image_sizes
 from .library import consistency_warnings, library_css_for
-from .tags import TagError, expand_tags
+from .tags import TagError, expand_tags, with_ids
+from .toc import contents_settings, overlay_html
 from .profiles import NAME_RE, RESERVED_NAMES, Profile
 
 DEFAULT_PORT = 8766
@@ -233,11 +234,18 @@ _FREE_SCAFFOLD = """<!doctype html>
 
 
 def new_page(
-    profile: Profile, slug: str, title: str | None, summary: str | None, mode: str, icon: str | None = None
+    profile: Profile,
+    slug: str,
+    title: str | None,
+    summary: str | None,
+    mode: str,
+    icon: str | None = None,
+    toc: bool | None = None,
 ) -> tuple[Page, bool]:
     """Create a page, or return the existing one so an update stays at the same path.
 
     `icon` names the page's own tab icon. None leaves it as it is, and an empty string goes back to the profile's.
+    `toc` False leaves the contents overlay off this page, True puts it back, and None leaves it as it is.
     """
     _validate_slug(slug)
     if icon:
@@ -257,6 +265,10 @@ def new_page(
                 page.meta["icon"] = icon
             else:
                 page.meta.pop("icon", None)
+        if toc is False:
+            page.meta["toc"] = False
+        elif toc:
+            page.meta.pop("toc", None)
         page.meta["updated"] = _now_iso()
         page.write_meta()
         return page, False
@@ -277,6 +289,7 @@ def new_page(
             "session": default_session(),
             "pinned": False,
             **({"icon": icon} if icon else {}),
+            **({"toc": False} if toc is False else {}),
         },
     )
     page.write_meta()
@@ -428,13 +441,19 @@ def _shell_values(
         "summary": summary,
         "brand": html.escape(brand),
         "logo": logo_html(profile, brand),
+        "contents": "",
     }
 
 
 def _fill_template(profile: Profile, values: dict[str, str], content: str) -> str:
     # Content goes in last so its own "{{...}}" text is left as written.
     marker = "\x00pagekit-content\x00"
-    return _render(profile.read("template.html"), {**values, "content": marker}).replace(marker, content)
+    template = profile.read("template.html")
+    if values.get("contents") and "{{contents}}" not in template:
+        # A template with no slot for the contents overlay gets it at the end of the body.
+        end = template.rfind("</body>")
+        template = f"{template[:end]}{{{{contents}}}}\n{template[end:]}" if end >= 0 else f"{template}\n{{{{contents}}}}"
+    return _render(template, {**values, "content": marker}).replace(marker, content)
 
 
 def render_index(profile: Profile) -> str:
@@ -494,6 +513,16 @@ def build_page(profile: Profile, page: Page) -> None:
         raise PageError(f"{page.dir / 'page.toml'}: icon: {exc}") from exc
     summary_html = f'<p class="pk-summary">{html.escape(summary)}</p>' if summary else ""
     values = _shell_values(profile, head, title, summary_html, built, version)
+    settings = contents_settings(profile.config)
+    on = page.meta.get("toc", True)
+    if not isinstance(on, bool):
+        raise PageError(f"{page.dir / 'page.toml'}: toc must be true or false, not {on!r}")
+    if on and settings["overlay"]:
+        with_links, headings = with_ids(source)
+        values["contents"] = overlay_html(headings, settings)
+        # Headings get ids only when the overlay links to them.
+        if values["contents"]:
+            source = with_links
     if page.meta.get("mode") == "free":
         for required in ("{{head}}", "{{footer}}"):
             if required not in source:

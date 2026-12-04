@@ -25,6 +25,8 @@ class Heading:
     level: int
     id: str
     text: str
+    count: str = ""  # a CSS selector from data-pk-count, for a live count beside the heading in the contents overlay
+    count_label: str = ""  # data-pk-count-label: what the counted things are, for screen readers
 
 
 @dataclass
@@ -36,6 +38,8 @@ class _Found:
     text: str
     skip: bool
     line: int = 0
+    count: str = ""
+    count_label: str = ""
 
 
 _TAG_RE = re.compile(
@@ -84,6 +88,8 @@ class _Headings(HTMLParser):
                 "",
                 _NO_CONTENTS in values,
                 line,
+                str(values.get("data-pk-count") or "").strip(),
+                str(values.get("data-pk-count-label") or "").strip(),
             )
             self._text = []
 
@@ -119,8 +125,12 @@ def _slug(text: str, taken: set[str]) -> str:
     return candidate
 
 
-def _with_ids(source: str) -> tuple[str, list[Heading]]:
-    """Give every heading an id, since the links need one. Ids already on the page are kept."""
+def with_ids(source: str) -> tuple[str, list[Heading]]:
+    """Give every heading an id, since links to it need one. Ids already on the page are kept.
+
+    Returns the page with the ids added and its headings in order, without those marked data-pk-no-contents.
+    Both <pk-contents> and the contents overlay are built from this.
+    """
     parser = _Headings(source)
     parser.feed(source)
     parser.close()
@@ -131,7 +141,7 @@ def _with_ids(source: str) -> tuple[str, list[Heading]]:
         item.id = _slug(item.text, parser.ids)
         at = item.offset + len(f"<h{item.level}")
         updated = f'{updated[:at]} id="{item.id}"{updated[at:]}'
-    return updated, [Heading(f.level, f.id, f.text) for f in parser.found if not f.skip and f.text]
+    return updated, [Heading(f.level, f.id, f.text, f.count, f.count_label) for f in parser.found if not f.skip and f.text]
 
 
 def outline(source: str) -> list[tuple[int, int, str]]:
@@ -266,7 +276,7 @@ def expand_tags(source: str) -> str:
     """Replace each generated tag in a page's content. A page with none comes back untouched."""
     if not _OPEN_TAG_RE.search(source):
         return source
-    updated, headings = _with_ids(source)
+    updated, headings = with_ids(source)
     source = updated
 
     def replace(match: re.Match) -> str:

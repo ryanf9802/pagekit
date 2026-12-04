@@ -3,3 +3,11 @@ brand = "pagekit"
 footer = "Made with pagekit"
 ascii_only = true
 allowed_hosts = ["cdn.jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com"]
+
+# The contents overlay: a rail of ticks at the page edge that opens a card of links to the headings.
+[contents]
+overlay = true
+side = "right"
+max-level = 3
+min-headings = 4
+title = "Contents"
