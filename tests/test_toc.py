@@ -144,3 +144,17 @@ def test_headings_can_carry_a_live_count(home: Path) -> None:
     assert 'data-count=".open:not(.done)" data-count-label="open items"' in document
     assert document.count('class="pk-toc-count" hidden') == 1
     assert "data-count=" not in built(load_profile())
+
+
+def test_overlay_does_not_move_sideways_when_it_changes_state(home: Path) -> None:
+    css = (Path(__file__).parent.parent / "src/pagekit/profile_default/theme.css").read_text(encoding="utf-8")
+
+    def rule(selector: str) -> str:
+        return "".join(re.findall(rf"(?m)^{re.escape(selector)} \{{([^}}]*)\}}", css))
+
+    assert re.search(r"(?<![\w-])width: var\(--pk-toc-tick-max, ", rule(".pk-toc-rail"))
+    assert "width" not in rule(".pk-toc-tick.is-current")
+    assert "width" not in re.search(r"transition:([^;]*);", rule(".pk-toc-tick")).group(1)
+    for selector in (".pk-toc-card", ".pk-toc-right .pk-toc-card", ".pk-toc-left .pk-toc-card", ".pk-toc.is-open .pk-toc-card"):
+        for x in re.findall(r"translate\(\s*([^,)]+)", rule(selector)):
+            assert x.strip() in ("0", "0px"), f"{selector} slides sideways"
