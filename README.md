@@ -45,7 +45,7 @@ you [set up a profile](#set-up-a-profile).
 
 - **Two-way.** Answer forms and comment on items, then one button copies it all back to the agent as your reply.
 - **Ready to share.** Light and dark modes, phone layouts, clean printing, and bookmarked PDFs come standard.
-- **Rich content.** Components, Lucide icons, Mermaid diagrams, and a table of contents generated from the headings.
+- **Rich content.** Components, Lucide icons, Mermaid diagrams, and a contents overlay and table of contents generated from the headings.
 - **Yours when you want.** A profile sets your logo, colors, fonts, footer, and writing rules, and the folder you work
   in picks the profile, so each repo can have its own.
 - **Checked.** Every build catches missing images, lost answers, and words you have banned before you see the page.

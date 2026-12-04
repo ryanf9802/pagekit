@@ -76,7 +76,7 @@ teammates.
 | `fonts.css` | `@font-face` rules with embedded static fonts, added with `pagekit font add`, so pages work offline and PDFs stay small | Concatenated, without the built-in font once a profile has its own |
 | `head.html` | Extra head tags | Concatenated |
 | `INSTRUCTIONS.md` | Content and voice rules, printed by `pagekit new` | Concatenated |
-| `template.html` | Page shell with `{{head}}`, `{{logo}}`, `{{brand}}`, `{{title}}`, `{{summary}}`, `{{content}}`, and `{{footer}}` | Nearest wins |
+| `template.html` | Page shell with `{{head}}`, `{{logo}}`, `{{brand}}`, `{{title}}`, `{{summary}}`, `{{content}}`, `{{footer}}`, and optionally `{{contents}}` (the [contents overlay](#contents-overlay)) | Nearest wins |
 | `logo.svg`, `logo-dark.svg` | Header icon, with an optional dark-mode version | Nearest wins |
 | `favicon.svg` | Browser tab icon; without one, the tab uses `logo.svg` | Nearest wins |
 | `logo-print.png` | The full logo as one image for print, which saves about 3 to 5 KB per PDF sheet over a vector logo | Nearest wins |
@@ -133,10 +133,50 @@ drawn as outlines. Source files for other uses are in [`docs/brand/`](brand/), a
 | `allowed_hosts` | Hosts a page may load external resources from |
 | `interactive` | Set to `false` for pages sent to outside readers: no Copy state button and no comments on item IDs |
 | `pdf_margin` | Margins for [generated PDFs](printing.md#bookmarked-pdfs) |
+| `[contents]` | The contents overlay on every page: `overlay`, `side`, `max-level`, `min-headings`, `title`; [below](#contents-overlay) |
 | `[save]` | Where saved pages go, [below](#saving) |
 | `[send]` | How `pagekit send` shares a page, [below](#send) |
 | `[checks]` | A check every build must pass, [below](#checks) |
 | `[[banned]]` | Words a page may not use, [below](#banned-wording) |
+
+## Contents overlay
+
+Every page with enough headings gets a contents overlay, built by pagekit from the headings. On a wide screen (1100px
+and up) it is a slim rail of tick marks at the page edge, one per heading, with the current section's tick longer and in
+the accent color. Hovering or focusing the rail opens a small card of links beside it, which never moves the page.
+`t` toggles the card, `Escape` closes it, and clicking a link scrolls there. On a phone it is a round button that opens
+a bottom sheet instead. It is left out of print.
+
+```toml
+[contents]
+overlay = true        # false leaves it out of every page: no markup and no script
+side = "right"        # "left" or "right"
+max-level = 3         # the deepest heading to list, 2 to 6
+min-headings = 4      # pages with fewer listed headings get no overlay
+title = "Contents"    # "" leaves the title out
+```
+
+The table is merged key by key, so a profile sets only what differs from the profile it extends. A wrong value stops
+the build with a message naming the key.
+
+- **Styling.** The default theme styles it with `--pk-*` tokens against the `pk-toc-*` classes (`pk-toc`, `pk-toc-rail`,
+  `pk-toc-tick`, `pk-toc-card`, `pk-toc-link`, `pk-toc-count`, `pk-toc-fab`). A profile's `theme.css` overrides them.
+  `is-open` is on `pk-toc` while the card is open, and `is-current` is on the tick and link of the current section.
+- **Placement.** A `template.html` can put it with `{{contents}}`. A template with no slot gets it before `</body>`, so
+  existing templates need no change. A free-mode page gets it only if it has `{{contents}}`.
+- **Per page.** `toc = false` in a page's `page.toml`, or `pagekit new SLUG --no-toc`, leaves it off that page, and
+  `--toc` puts it back.
+- **Live counts.** A heading with `data-pk-count="CSS selector"` shows a small badge in the overlay with the number of
+  elements on the page that match, updated as the page changes (on input, change, and click). The badge is hidden at
+  zero, and the heading's tick gets a dot while the count is above zero. `data-pk-count-label="unanswered decisions"`
+  adds a screen reader label to the entry, such as "Waiting on you, 2 unanswered decisions".
+
+  ```html
+  <h2 data-pk-count=".pk-decision:not(.answered)" data-pk-count-label="unanswered decisions">Waiting on you</h2>
+  ```
+
+Headings marked `data-pk-no-contents`, and the page title, are left out. For a list inside the page, such as one that
+prints, use [`<pk-contents>`](tags.md#table-of-contents).
 
 ## Saving
 

@@ -135,7 +135,7 @@ def _print_check(result: CheckResult) -> int:
 def cmd_new(args) -> int:
     prune_if_due()
     profile = _profile(args)
-    page, created = new_page(profile, args.slug, args.title, args.summary, args.mode, args.icon)
+    page, created = new_page(profile, args.slug, args.title, args.summary, args.mode, args.icon, args.toc)
     print(("created" if created else "exists, updating in place") + f": {page.dir}")
     print(f"write: {page.content}")
     print(f"assets: {page.assets}")
@@ -507,6 +507,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--summary")
     p.add_argument("--icon", help="a Lucide icon for this page's browser tab (find one with pagekit icons WORD); \"\" goes back to the profile's")
     p.add_argument("--mode", choices=("slots", "free"), default="slots")
+    p.add_argument("--toc", action=argparse.BooleanOptionalAction, default=None, help="--no-toc leaves the contents overlay off this page; --toc puts it back")
     page_command("build", cmd_build, "compose index.html and run the checks")
     p = sub.add_parser("rebuild", help="rebuild every page built with another version of pagekit")
     p.add_argument("--all", action="store_true", required=True, help="every stale page, in every profile that applies here")

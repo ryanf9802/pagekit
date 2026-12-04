@@ -22,6 +22,9 @@ The list is built from the page's headings, in order and nested by level, with e
 - Put `data-pk-no-contents` on a heading to leave it out.
 - Only real headings count. The title of a collapsed section is not a heading, so it is not listed.
 
+Every page also gets a [contents overlay](profiles.md#contents-overlay) at its edge. `<pk-contents>` is for a list
+in the page itself, which prints with it.
+
 For a hand-written list that adds a summary or groups sections into parts, use the `contents-card` component.
 
 ## Sparkline
