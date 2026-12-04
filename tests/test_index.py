@@ -1,4 +1,4 @@
-"""The page index: one compact row per page, saved pages first, and nothing that draws a picture of a page."""
+"""The page index: pages ranked by recent use, and nothing that draws a picture of a page."""
 
 from __future__ import annotations
 
@@ -46,8 +46,8 @@ def built_page(slug: str, title: str, profile=None, pinned: bool = False):
 
 
 def has_profile_column(dom: str) -> bool:
-    """The list carries the class only when there is more than one profile. The style rules name it too, so look at the list."""
-    return bool(re.search(r'<ul[^>]*class="[^"]*ix-has-profile', dom))
+    """A row carries a profile tag only when there is more than one profile. The style rules name it too, so look at a row."""
+    return 'class="ix-tag"' in dom
 
 
 def dump_index(port: int, tmp_path: Path) -> str:
@@ -60,12 +60,13 @@ def dump_index(port: int, tmp_path: Path) -> str:
     return result.stdout
 
 
-def test_the_index_is_a_list_of_rows_with_the_days_left_and_no_pictures(home: Path, port: int) -> None:
+def test_the_index_ranks_by_recent_use_with_chips_and_no_pictures(home: Path, port: int) -> None:
     index = get(port, "/")[1].decode()
-    assert 'a.className = "ix-row"' in index and 'li.className = "ix-head"' in index
-    assert '"in " + days + " days"' in index and '"tomorrow"' in index and '"today"' in index
-    # Saved pages first, and a saved page says so where the days would be.
-    assert '"Saved"' in index and 'filter(function (p) { return p.pinned; })' in index
+    assert 'el("a", "ix-row")' in index and "Jump back in" in index
+    assert "Math.max(stamp(p.opened), stamp(p.updated))" in index
+    for heading in ("Today", "Yesterday", "This week", "Older"):
+        assert f'"{heading}"' in index
+    assert '["all", "All"], ["saved", "Saved"]' in index and 'id="profile"' not in index
     assert "/api/thumb" not in index and "ix-thumb" not in index and 'loading = "lazy"' not in index and "<img" not in index.split("<main")[1]
 
 
@@ -77,35 +78,32 @@ def test_nothing_draws_a_picture_of_a_page(home: Path, port: int) -> None:
 
 
 @pytest.mark.skipif(not REAL_CHROME, reason="needs Chrome or Chromium")
-def test_a_real_browser_lists_saved_pages_first_with_days_left(home: Path, port: int, tmp_path: Path, monkeypatch) -> None:
+def test_a_real_browser_ranks_by_recent_use_and_marks_saved_pages(home: Path, port: int, tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("PAGEKIT_CHROME", str(REAL_CHROME))
-    built_page("recent", "Recent one")
+    built_page("older", "Older one")
     built_page("saved", "Saved one", pinned=True)
+    # Opened after both were built, so it ranks first and fills the strip.
+    (pages_root() / ".opened.json").write_text('{"default/older": "2999-01-01T00:00:00Z"}', encoding="utf-8")
     dom = dump_index(port, tmp_path)
     assert len(re.findall(r'class="ix-item"', dom)) == 2
-    # Saved first, though the other was updated no earlier.
-    assert dom.index("Saved one") < dom.index("Recent one")
-    assert '<span class="ix-status ix-saved">Saved</span>' in dom and ">in 30 days<" in dom
-    assert "About Saved one" not in dom and "About Recent one" not in dom
-    # One profile: its name is not repeated on every row, and nothing draws a picture.
-    assert not has_profile_column(dom) and 'class="ix-profile"' not in dom and "ix-thumb" not in dom
-    assert re.search(r'class="ix-head"[^>]*>.*?Page.*?Updated.*?Expires', dom, re.DOTALL)
-    assert "Summary" not in dom and "ix-summary" not in dom
+    assert dom.index('class="ix-title">Older one') < dom.index('class="ix-title">Saved one')
+    assert '<span class="ix-pill ix-saved">Saved</span>' in dom and "opened" in dom
+    assert 'class="ix-summary">About Saved one' in dom
+    assert 'class="ix-card"' in dom and not has_profile_column(dom)
 
 
 @pytest.mark.skipif(not REAL_CHROME, reason="needs Chrome or Chromium")
-def test_a_real_browser_adds_a_profile_column_only_when_there_are_several(
+def test_a_real_browser_adds_profile_chips_only_when_there_are_several(
     home: Path, port: int, tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setenv("PAGEKIT_CHROME", str(REAL_CHROME))
-    repo = home / "repo"
-    directory = repo / ".pagekit" / "profile"
-    init_profile(directory, "acme", "builtin", "Acme")
     built_page("one", "Default page")
+    assert ">acme<" not in dump_index(port, tmp_path)
+    repo = home / "repo"
+    init_profile(repo / ".pagekit" / "profile", "acme", "builtin", "Acme")
     built_page("two", "Acme page", profile=load_profile(repo))
     dom = dump_index(port, tmp_path)
-    assert has_profile_column(dom) and 'class="ix-profile">acme<' in dom and 'class="ix-profile">default<' in dom
-    assert "Profile" in dom
+    assert has_profile_column(dom) and 'class="ix-tag">acme<' in dom and ">acme</button>" in dom
 
 
 @pytest.mark.skipif(not REAL_CHROME, reason="needs Chrome or Chromium")

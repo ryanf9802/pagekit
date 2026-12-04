@@ -17,12 +17,24 @@ link, and it does not print.
 
 ### What the index shows
 
-The index is one compact row for each page, so many pages fit on a screen at once. A row shows the page's title, its
-summary, when it was updated, and when it expires: the days left, turning amber at three or fewer, or **Saved** for a
-page you have saved or pinned, since it never expires. Saved pages are listed first, then the rest, newest first.
-The profile is a column only when there is more than one, and the session a page came from shows when you point at
-its row. On a phone each row is two short lines. The search box looks at titles, summaries, and names, and the
-profile menu narrows it further. The index needs nothing but the server: no browser, and no files kept beside pages.
+The index is one list, ranked by when you last used each page: the later of when you last opened it and when it was
+last built, newest first. Rows sit under quiet headings for **Today**, **Yesterday**, **This week**, and **Older**,
+by your browser's local time. A **Jump back in** strip above the list shows the last five pages you opened. It is
+hidden while you search or filter, and until you have opened something.
+
+Each row is two lines: the title in full (up to two lines), then the summary, the profile when there is more than
+one, and the session that made it. On the right are when it was opened or built ("opened 2 min ago", "built
+yesterday", or a mm/dd/yyyy date for older pages) and, when a page has under 7 days left, how long (amber at three
+days or fewer). A page you saved or pinned never expires and carries a **Saved** mark.
+
+The chips above the list narrow it to **All**, **Saved**, or one profile (profile chips show only when there is
+more than one). The search box looks at titles, names, summaries, and sessions. Press `/` to jump to it, Enter to
+open the first match, and Escape to clear it.
+
+Opening a page records the time in `.opened.json` in the pages root, keyed `profile/slug`. Only a browser loading a
+page counts: a HEAD request, the rebuild check, and a page's own assets do not. It never changes a page's
+`updated` time or its 30-day expiry, and pruning removes the entries of deleted pages. The file is only a ranking aid:
+delete it and the index falls back to build times. The index needs nothing but the server: no browser.
 
 ## When a page is rebuilt
 
