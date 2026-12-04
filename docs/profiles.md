@@ -162,6 +162,8 @@ the build with a message naming the key.
 - **Styling.** The default theme styles it with `--pk-*` tokens against the `pk-toc-*` classes (`pk-toc`, `pk-toc-rail`,
   `pk-toc-tick`, `pk-toc-card`, `pk-toc-link`, `pk-toc-count`, `pk-toc-fab`). A profile's `theme.css` overrides them.
   `is-open` is on `pk-toc` while the card is open, and `is-current` is on the tick and link of the current section.
+  `--pk-toc-tick-max` (default `26px`) is the width of the current tick and also the fixed width of the rail, so the
+  card does not shift sideways as the highlight moves. Set it to at least the widest tick.
 - **Placement.** A `template.html` can put it with `{{contents}}`. A template with no slot gets it before `</body>`, so
   existing templates need no change. A free-mode page gets it only if it has `{{contents}}`.
 - **Per page.** `toc = false` in a page's `page.toml`, or `pagekit new SLUG --no-toc`, leaves it off that page, and

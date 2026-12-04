@@ -144,3 +144,12 @@ def test_headings_can_carry_a_live_count(home: Path) -> None:
     assert 'data-count=".open:not(.done)" data-count-label="open items"' in document
     assert document.count('class="pk-toc-count" hidden') == 1
     assert "data-count=" not in built(load_profile())
+
+
+def test_rail_width_does_not_depend_on_the_current_tick(home: Path) -> None:
+    css = (Path(__file__).parent.parent / "src/pagekit/profile_default/theme.css").read_text(encoding="utf-8")
+    rail = re.search(r"\.pk-toc-rail \{([^}]*)\}", css).group(1)
+    current = re.search(r"\.pk-toc-tick\.is-current \{([^}]*)\}", css).group(1)
+    prop = re.search(r"(?<![\w-])width: var\((--pk-toc-tick-max)[,)]", rail)
+    assert prop, "the rail needs a fixed width so the card anchor never moves"
+    assert f"width: var({prop.group(1)}" in current
