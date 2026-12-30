@@ -702,22 +702,27 @@ details > :last-child { margin-bottom: 0; }
   td > .pk-choices, th > .pk-choices { min-height: 36px; }
   details > summary { min-height: 44px; }
   th, td { padding: 8px; }
+  .pk-choices label, label.pk-choices { width: 100%; }
+}
+/* A comment box is a bottom sheet on a phone, upright or on its side. export.js measures the --pk-sheet-*
+   values from the visible screen. A long comment scrolls inside it, so Done stays on screen. */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   .pk-comment {
     position: fixed;
     top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: auto;
+    bottom: var(--pk-sheet-bottom, 0);
+    left: var(--pk-sheet-left, 0);
+    display: flex;
+    flex-direction: column;
+    width: var(--pk-sheet-width, 100%);
+    max-height: var(--pk-sheet-height, 100%);
+    padding-bottom: 12px;
     border-width: 1px 0 0;
     border-radius: var(--pk-radius) var(--pk-radius) 0 0;
-    bottom: var(--pk-keyboard, 0);
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
-    transition: bottom 100ms ease-out;
   }
-  .pk-comment textarea { font-size: 16px; }
+  .pk-comment-head { flex: none; }
+  .pk-comment textarea { flex: 0 1 auto; min-height: 2.5rem; max-height: 8rem; font-size: 16px; }
   .pk-comment-done { min-width: 44px; min-height: 44px; margin: -8px -6px -8px 0; font-size: 1rem; }
-  .pk-choices label, label.pk-choices { width: 100%; }
 }
 /* Contents overlay (toc.py builds it, toc.js runs it). Wide screens: a slim rail of ticks at the page edge,
    and a small card of links while it is hovered or focused. Phones: a round button and a bottom sheet.

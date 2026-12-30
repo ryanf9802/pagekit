@@ -354,12 +354,18 @@
     placeCommentSheet();
   }
 
-  /* On a phone the box is a bottom sheet, and the keyboard covers the page without resizing it. */
+  /* On a phone the box is a bottom sheet, and the keyboard covers the page without resizing it. The sheet
+     follows the visible part of the screen, and stays above the footer so Copy state can still be tapped. */
   function placeCommentSheet() {
     var view = window.visualViewport;
     if (!commentBox || commentBox.hidden || !view) return;
     var covered = Math.max(0, window.innerHeight - view.height - view.offsetTop);
-    commentBox.style.setProperty("--pk-keyboard", covered + "px");
+    var footer = document.querySelector(".pk-footer");
+    var bottom = Math.max(covered, footer ? footer.offsetHeight : 0);
+    commentBox.style.setProperty("--pk-sheet-bottom", bottom + "px");
+    commentBox.style.setProperty("--pk-sheet-left", view.offsetLeft + "px");
+    commentBox.style.setProperty("--pk-sheet-width", view.width + "px");
+    commentBox.style.setProperty("--pk-sheet-height", view.height - (bottom - covered) + "px");
   }
 
   function nextCommented() {
@@ -761,6 +767,7 @@
   /* On a phone the bars step aside while reading down, and return on any scroll up. */
   var lastScroll = window.scrollY;
   function isTyping() {
+    if (commentBox && !commentBox.hidden) return true;
     var active = document.activeElement;
     return !!active && (active.tagName === "TEXTAREA" || active.tagName === "SELECT" || active.tagName === "INPUT" || active.isContentEditable);
   }
